@@ -3,6 +3,27 @@
 // servidor real se reemplazan esas dos funciones por fetch() a las mismas rutas (ver API.md).
 // TODOS los datos de aquí son inventados: ningún cliente, teléfono ni venta es real.
 
+import { FLUJOS as FLUJOS_BASE } from './contenido'
+
+// ── Flujos: modelo de datos ──────────────────────────────────────────────────
+export type Paso = {
+  id: string
+  tipo: 'mensaje' | 'flujo' | 'accion' | 'condicion' | 'esperar' | 'seguimiento' | 'correo' | 'dividir' | 'pagina' | 'nota'
+  texto?: string; plantilla?: string; botones?: string[]      // mensaje · seguimiento · correo · nota
+  flujo?: string                                              // iniciar otro flujo (id)
+  accion?: 'etiquetar' | 'quitar_etiqueta' | 'campo' | 'etapa' | 'avisar' | 'pausar_bot' | 'activar_bot' | 'hoja'
+  campo?: string; valor?: string                              // acción · condición · página
+  que?: 'etiqueta' | 'campo' | 'etapa'; op?: 'tiene' | 'no_tiene'
+  si?: Paso[]; no?: Paso[]                                    // ramas de condición / dividir tráfico (A y B)
+  cantidad?: number; unidad?: 'segundos' | 'minutos' | 'horas' | 'días'
+}
+export type Disparador = { tipo: 'manual' | 'primer_mensaje' | 'palabra' | 'ia' | 'etiqueta' | 'evento' | 'tiempo'; valor?: string }
+export type Flujo = { id: string; nombre: string; carpeta: string; momento: string; disparador: Disparador; activo: boolean; publicado: boolean; pasos: Paso[]; modificado: string; borrado?: boolean }
+export const EVENTOS = ['Pago exitoso', 'Pago fallido', 'Check-in online pendiente', '1 día antes del check-in', '1 hora antes del check-in', 'Llegada del huésped', '1 hora antes del check-out', 'Check-out', 'Después del check-out']
+export const CLAVES_IA = [['link_pago', 'El cliente confirma sus datos'], ['pagos', 'Pregunta cómo pagar'], ['supervisor', 'Pide una persona'], ['no_interesado', 'Dice que no le interesa']]
+let sec = 0
+export const nid = () => 'p' + Date.now().toString(36) + (sec++).toString(36)
+
 export const ETAPAS = [
   { id: 'nuevo', n: 'Nuevo interesado', d: 'Escribió, aún sin fechas' },
   { id: 'cotizado', n: 'Cotizado', d: 'Ya tiene fechas, personas y precio' },
@@ -24,13 +45,65 @@ type Estado = {
   campanas: { id: number; nombre: string; plantilla: string; estado: string; destinos: number; creada: string }[]
   anuncios: { codigo: string; nombre: string; gasto: number }[]
   config: Record<string, string>
+  flujos: Flujo[]; carpetas: string[]; avisos: { fecha: string; texto: string }[]
 }
 
-const CLAVE = 'lobbybot_demo_v2'
+const CLAVE = 'lobbybot_demo_v3'
 const sql = (d: Date) => d.toISOString().slice(0, 19).replace('T', ' ')
 const hace = (min: number) => sql(new Date(Date.now() - min * 60000))
 const dia = (n: number) => { const d = new Date(Date.now() + n * 864e5); return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) }
 export const pesos = (n: number) => '$' + Math.round(n).toLocaleString('es-CO')
+
+// Convierte la lista de contenido.ts en flujos con pasos reales.
+function semillaFlujos(): Flujo[] {
+  const P = (p: Omit<Paso, 'id'>): Paso => ({ id: nid(), ...p })
+  const id = (n: string) => 'f_' + n.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+  const lista: Flujo[] = FLUJOS_BASE.map((f) => {
+    const pasos: Paso[] = []; let plantilla: string | undefined
+    f.mensajes.forEach((m) => {
+      if (m.startsWith('Plantilla: ')) { plantilla = m.slice(11); return }
+      const ult = pasos[pasos.length - 1]
+      if (m.startsWith('[Botón] ') && ult?.tipo === 'mensaje') { ult.botones = [...(ult.botones ?? []), m.slice(8)]; return }
+      if (m.startsWith('(')) pasos.push(P({ tipo: 'nota', texto: m.replace(/^\(|\)$/g, '') }))
+      else { pasos.push(P({ tipo: 'mensaje', texto: m, plantilla })); plantilla = undefined }
+    })
+    if (plantilla) pasos.push(P({ tipo: 'mensaje', plantilla, texto: '' }))
+    return { id: id(f.nombre), nombre: f.nombre, carpeta: f.carpeta, momento: f.momento, disparador: { tipo: 'manual' }, activo: true, publicado: true, pasos, modificado: '2026-12-18' }
+  })
+  const de = (n: string) => lista.find((f) => f.nombre.startsWith(n))!
+  const set = (n: string, d: Disparador, pasos?: Paso[]) => { const f = de(n); f.disparador = d; if (pasos) f.pasos = pasos }
+  const admin = de('Plantilla - Notificacion').id, hoja = de('Google sheets').id
+  const NO = 'Cliente no interesado, Compra realizada, Contacto reprogramado, Reserva generada'
+  set('Bienvenida', { tipo: 'primer_mensaje' }, [P({ tipo: 'nota', texto: 'Procesa la respuesta y lee el código del anuncio (ej. LB01)' }), P({ tipo: 'accion', accion: 'activar_bot' })])
+  set('Pagos - LobbyPMS', { tipo: 'ia', valor: 'pagos' }, [P({ tipo: 'esperar', cantidad: 3, unidad: 'segundos' }), P({ tipo: 'mensaje', texto: 'Estos son nuestros medios de pago. El pago se hace por el link seguro del hotel.' })])
+  set('Confirmación de reserva', { tipo: 'ia', valor: 'link_pago' }, [
+    P({ tipo: 'mensaje', texto: 'Listo, {{nombre}}. Aquí tienes tu link de pago seguro: {{link_pago}}\nTu reserva queda confirmada al recibir el pago.' }),
+    P({ tipo: 'accion', accion: 'etiquetar', valor: 'Link de pago enviado' }), P({ tipo: 'accion', accion: 'etapa', valor: 'pago_pendiente' })])
+  set('Mensaje - Pago exitoso', { tipo: 'evento', valor: 'Pago exitoso' }, [
+    P({ tipo: 'mensaje', texto: 'Recibimos tu pago, {{nombre}}. ¡Tu reserva en {{HOTEL}} está confirmada!' }),
+    P({ tipo: 'accion', accion: 'etiquetar', valor: 'Reserva generada' }), P({ tipo: 'accion', accion: 'campo', campo: 'estado_pago', valor: 'Pagado' }),
+    P({ tipo: 'flujo', flujo: admin }), P({ tipo: 'flujo', flujo: hoja })])
+  set('Mensaje - Pago fallido', { tipo: 'evento', valor: 'Pago fallido' }, [P({ tipo: 'mensaje', texto: 'El pago no pasó. Puedes intentarlo de nuevo aquí: {{link_pago}}', botones: ['Intentar de nuevo'] })])
+  set('Plantilla - Notificacion', { tipo: 'manual' }, [P({ tipo: 'accion', accion: 'avisar', valor: 'Actualización: {{nombre}} · {{etapa}} · {{total}}' })])
+  set('Google sheets', { tipo: 'manual' }, [P({ tipo: 'accion', accion: 'hoja', valor: 'Reservas' })])
+  set('Atención Supervisor', { tipo: 'ia', valor: 'supervisor' }, [
+    P({ tipo: 'accion', accion: 'etiquetar', valor: 'Solicita asesor' }), P({ tipo: 'accion', accion: 'pausar_bot' }), P({ tipo: 'flujo', flujo: admin }),
+    P({ tipo: 'mensaje', texto: 'Claro, ya le aviso a una persona del equipo para que continúe contigo por aquí.' })])
+  set('Reactivar bot', { tipo: 'palabra', valor: '/bot' }, [P({ tipo: 'accion', accion: 'activar_bot' }), P({ tipo: 'accion', accion: 'quitar_etiqueta', valor: 'Solicita asesor' })])
+  set('Recuperación - 2h', { tipo: 'tiempo', valor: '2 horas sin responder' }, [P({ tipo: 'condicion', que: 'etiqueta', op: 'no_tiene', valor: NO, si: [P({ tipo: 'mensaje', plantilla: 'recuperacion_2h', texto: 'Hola {{nombre}}, ¿sigues ahí? Te guardo la opción un rato más.' })], no: [] })])
+  set('Mensaje de inactividad 1', { tipo: 'tiempo', valor: '24 horas sin responder' }, [P({ tipo: 'condicion', que: 'etiqueta', op: 'no_tiene', valor: NO + ', Inactividad 1, Error al responder', si: [P({ tipo: 'mensaje', texto: 'Hola de nuevo, {{nombre}}. ¿Quieres que te reserve para esas fechas?' }), P({ tipo: 'accion', accion: 'etiquetar', valor: 'Inactividad 1' })], no: [] })])
+  set('Mensaje de inactividad 2', { tipo: 'tiempo', valor: '48 horas sin responder' }, [P({ tipo: 'condicion', que: 'etiqueta', op: 'tiene', valor: 'Inactividad 1', si: [P({ tipo: 'mensaje', texto: 'Te escribo por última vez para no molestarte. Aquí estoy si te animas.' }), P({ tipo: 'accion', accion: 'etapa', valor: 'perdido' })], no: [] })])
+  set('Seguimiento', { tipo: 'tiempo', valor: '2 días después de cotizar' }, [P({ tipo: 'seguimiento', cantidad: 2, unidad: 'días', texto: '¿Pudiste revisar la opción que te envié, {{nombre}}?' })])
+  set('Reactivación 5%', { tipo: 'etiqueta', valor: 'Cliente no interesado' })
+  ;[['Agradecimiento', 'Llegada del huésped'], ['CheckIn Online', 'Check-in online pendiente'], ['Recordatorio 1 día antes CheckIn', '1 día antes del check-in'], ['Recordatorio 1 hora antes CheckIn', '1 hora antes del check-in'],
+    ['Recordatorio 1 hora antes CheckOut', '1 hora antes del check-out'], ['Recordatorio check out', 'Check-out'], ['Solicitud de feedback', 'Después del check-out'], ['1 dia antes', '1 día antes del check-in'], ['1 hora antes', '1 hora antes del check-in']]
+    .forEach(([n, e]) => { de(n).disparador = { tipo: 'evento', valor: e } })
+  de('1 dia antes').pasos = [P({ tipo: 'flujo', flujo: de('Recordatorio 1 día antes CheckIn').id })]
+  de('1 hora antes').pasos = [P({ tipo: 'flujo', flujo: de('Recordatorio 1 hora antes CheckIn').id })]
+  de('Recordatorio check out').pasos = [P({ tipo: 'flujo', flujo: de('Recordatorio 1 hora antes CheckOut').id })]
+  de('Reporte de anuncios').disparador = { tipo: 'tiempo', valor: 'Días 15 y 30 de cada mes' }
+  return lista
+}
 
 function semilla(): Estado {
   const A = [
@@ -85,6 +158,7 @@ function semilla(): Estado {
     v: 1, contactos, mensajes, anuncios: A, config: { numero: '573000000000', modo: 'ia', hotel: 'Hotel Demo', asesor: 'Victoria', check_in: '3:00 p. m.', check_out: '12:00 m.', precio: '380000', pago: 'Pago total por link para confirmar' },
     campos_def: ['checkin_date', 'checkout_date', 'personas', 'correo', 'estado_pago', 'anuncio_facebook', 'habitacion_de_interes'].map((clave) => ({ clave, tipo: 'texto', alcance: 'cliente' }))
       .concat(['asesor', 'hora_check_in', 'condicion_pago', 'codigo_descuento', 'administradores_a_notificar'].map((clave) => ({ clave, tipo: 'texto', alcance: 'negocio' }))),
+    flujos: semillaFlujos(), carpetas: [...new Set(FLUJOS_BASE.map((f) => f.carpeta))], avisos: [],
     campanas: [{ id: 1, nombre: 'Reactivación 5 % (no interesados)', plantilla: 'reactivacion_5', estado: 'borrador', destinos: 3, creada: hace(600) }],
   }
 }
@@ -99,18 +173,69 @@ const msg = (c: Contacto, direccion: 'in' | 'out', texto: string, origen: string
   const fecha = sql(new Date()); c.ultimo_msg = fecha
   E.mensajes.push({ contacto_id: c.id, direccion, texto, origen: origen ?? (direccion === 'out' ? 'bot' : null), estado: null, fecha })
 }
-const etiquetar = (c: Contacto, n: string) => { if (!c.etiquetas.includes(n)) c.etiquetas.push(n) }
+const etiquetar = (c: Contacto, n: string) => {
+  if (c.etiquetas.includes(n)) return
+  c.etiquetas.push(n)
+  if (enVivo) E.flujos.filter((f) => vivo(f) && f.disparador.tipo === 'etiqueta' && f.disparador.valor === n).forEach((f) => ejecutar(c, f))
+}
 const accion = (c: Contacto, t: string) => msg(c, 'out', 'Acción: ' + t, 'accion')
+
+// ── Motor de flujos: ejecuta los pasos de un flujo sobre un contacto ──────────
+let enVivo = false, hondo = 0
+let traza: string[] = []
+const vivo = (f: Flujo) => f.activo && f.publicado && !f.borrado
+const llenar = (t: string, c: Contacto) => {
+  const K = E.config, v: Record<string, string> = { '1': c.nombre ?? '', nombre: c.nombre ?? '', HOTEL: K.hotel, '2': K.hotel, ASESOR: K.asesor, HORA_CHECK_IN: K.check_in, '3': K.check_in, HORA_CHECK_OUT: K.check_out, '4': K.check_in,
+    CODIGO_DESCUENTO: 'DEMO5', link_pago: '(link de pago del PMS)', link_checkin: '(link de check-in del PMS)', total: pesos(c.total), etapa: ETAPAS.find((e) => e.id === c.etapa)?.n ?? '', checkin_date: c.campos.checkin_date ?? c.campos.fechas ?? '' }
+  return t.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (m, k) => v[k] ?? c.campos[k] ?? m)
+}
+function ejecutar(c: Contacto, f: Flujo) {
+  if (hondo > 6) { traza.push('Se detuvo: demasiados flujos encadenados'); return }
+  hondo++; traza.push(`▶ Flujo «${f.nombre}»`)
+  const correr = (pasos: Paso[]) => pasos.forEach((p) => {
+    if (p.tipo === 'mensaje') {
+      const t = llenar(p.texto ?? '', c) + (p.botones?.length ? '\n' + p.botones.map((b) => `[ ${b} ]`).join('  ') : '')
+      msg(c, 'out', t || `(plantilla ${p.plantilla})`); traza.push('Mensaje' + (p.plantilla ? ` (plantilla ${p.plantilla})` : '') + ': ' + t.slice(0, 70))
+    } else if (p.tipo === 'flujo') { const o = E.flujos.find((x) => x.id === p.flujo); if (o && !o.borrado) ejecutar(c, o); else traza.push('Iniciar flujo: no existe') }
+    else if (p.tipo === 'accion') {
+      const v = llenar(p.valor ?? '', c); let t = ''
+      if (p.accion === 'etiquetar') { etiquetar(c, v); t = `etiqueta «${v}»` }
+      else if (p.accion === 'quitar_etiqueta') { c.etiquetas = c.etiquetas.filter((e) => e !== v); t = `quitar etiqueta «${v}»` }
+      else if (p.accion === 'campo') { c.campos[p.campo ?? 'dato'] = v; t = `guardar ${p.campo} = ${v}` }
+      else if (p.accion === 'etapa') { c.etapa = v as EtapaId; t = 'CRM → ' + (ETAPAS.find((e) => e.id === v)?.n ?? v) }
+      else if (p.accion === 'avisar') { E.avisos.unshift({ fecha: sql(new Date()), texto: v }); t = 'aviso al administrador: ' + v }
+      else if (p.accion === 'pausar_bot') { c.bot_activo = 0; t = 'bot en pausa (atiende un humano)' }
+      else if (p.accion === 'activar_bot') { c.bot_activo = 1; t = 'bot activo' }
+      else if (p.accion === 'hoja') t = `copiar el contacto a la hoja «${v}»`
+      accion(c, t); traza.push('Acción: ' + t)
+    } else if (p.tipo === 'condicion') {
+      const l = (p.valor ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+      const tiene = p.que === 'campo' ? !!c.campos[p.campo ?? ''] && (!l.length || l.includes(c.campos[p.campo ?? ''])) : p.que === 'etapa' ? l.includes(c.etapa) : l.some((e) => c.etiquetas.includes(e))
+      const ok = p.op === 'no_tiene' ? !tiene : tiene
+      traza.push(`Condición: ${ok ? 'SÍ cumple' : 'NO cumple'}`); correr((ok ? p.si : p.no) ?? [])
+    } else if (p.tipo === 'dividir') { const a = Math.random() * 100 < Number(p.valor ?? 50); traza.push('Dividir tráfico: rama ' + (a ? 'A' : 'B')); correr((a ? p.si : p.no) ?? []) }
+    else if (p.tipo === 'esperar') traza.push(`Esperar ${p.cantidad} ${p.unidad} (en la demo no se espera)`)
+    else if (p.tipo === 'seguimiento') { traza.push(`Seguimiento: si no responde en ${p.cantidad} ${p.unidad}, envía el mensaje`); msg(c, 'out', llenar(p.texto ?? '', c)) }
+    else if (p.tipo === 'correo') { accion(c, 'enviar correo: ' + llenar(p.texto ?? '', c).slice(0, 60)); traza.push('Correo enviado') }
+    else if (p.tipo === 'pagina') { msg(c, 'out', p.valor ?? ''); traza.push('Página de inicio: ' + p.valor) }
+    else traza.push('Nota: ' + (p.texto ?? ''))
+  })
+  correr(f.pasos); hondo--
+}
+// Flujo que el agente de IA puede lanzar (send_flow). Devuelve false si no hay uno publicado.
+const flujoIA = (c: Contacto, clave: string) => { const f = E.flujos.find((x) => vivo(x) && x.disparador.tipo === 'ia' && x.disparador.valor === clave); if (f) ejecutar(c, f); return !!f }
 
 // Cómo contesta el agente: una pregunta por mensaje, sin precio hasta tener fechas, cierre con opción por defecto.
 function agente(c: Contacto, t: string) {
   const x = t.toLowerCase().replace(/\b[a-z]{2}\d{2}\b/g, ' '), K = E.config, noche = Number(K.precio) || 380000
   const hola = `¡Hola! Soy ${K.asesor}, de ${K.hotel}. ¿Para qué fechas te gustaría hospedarte?`
   if (/asesor|humano|persona real|supervisor/.test(x)) {
+    if (flujoIA(c, 'supervisor')) return
     etiquetar(c, 'Solicita asesor'); c.bot_activo = 0
     accion(c, 'etiqueta «Solicita asesor» · bot en pausa · aviso a recepción')
     return msg(c, 'out', 'Claro, ya le aviso a una persona del equipo para que continúe contigo por aquí.')
   }
+  if (/c[oó]mo (se )?pag|medios? de pago|transferencia|nequi|tarjeta/.test(x) && flujoIA(c, 'pagos')) return
   if (/foto|im[aá]gen/.test(x)) { accion(c, 'enviar flujo «Fotos de habitaciones»'); return msg(c, 'out', 'Te comparto las fotos de la suite. ¿Para qué fechas la estás pensando?') }
   if (c.paso >= 2 && c.paso <= 3 && /caro|no gracias|lo pienso|pensar|despu[eé]s|no me interesa/.test(x)) {
     c.etapa = 'perdido'; c.paso = 9; etiquetar(c, 'Cliente no interesado')
@@ -135,7 +260,9 @@ function agente(c: Contacto, t: string) {
     return msg(c, 'out', `*Resumen de tu reserva*\nFechas: ${c.campos.fechas}\nPersonas: ${c.campos.personas}\nSuite con balcón · ${pesos(c.total)}\n\n¿Confirmas que tus datos son correctos?`)
   }
   if (c.paso === 5) {
-    c.etapa = 'pago_pendiente'; c.paso = 6; etiquetar(c, 'Link de pago enviado')
+    c.paso = 6
+    if (flujoIA(c, 'link_pago')) return
+    c.etapa = 'pago_pendiente'; etiquetar(c, 'Link de pago enviado')
     accion(c, 'enviar flujo «Link de pago» · etiqueta «Link de pago enviado» · CRM → Link de pago enviado')
     return msg(c, 'out', 'Listo. Aquí tienes tu link de pago seguro: (link del PMS). Tu reserva queda confirmada al recibir el pago.')
   }
@@ -185,6 +312,9 @@ export async function get<T = any>(_marca: string, ruta: string): Promise<T> {
   const sal = (v: unknown) => JSON.parse(JSON.stringify(v)) as T
   if (r === 'estado') return sal({ numero: E.config.numero ?? '' })
   if (r === 'config') return sal(E.config)
+  if (r === 'flujos') return sal({ flujos: E.flujos, carpetas: E.carpetas })
+  if (r === 'flujo') return sal(E.flujos.find((f) => f.id === q.get('id')) ?? null)
+  if (r === 'avisos') return sal(E.avisos)
   if (r === 'chats') return sal([...E.contactos].sort((a, b) => (a.ultimo_msg < b.ultimo_msg ? 1 : -1)).map(fila))
   if (r === 'contactos') { const b = (q.get('q') ?? '').toLowerCase(); return sal(E.contactos.filter((c) => !b || (c.nombre ?? '').toLowerCase().includes(b) || c.telefono.includes(b)).map(fila)) }
   if (r === 'mensajes') return sal(E.mensajes.filter((m) => m.contacto_id === id))
@@ -208,8 +338,13 @@ export async function post(_marca: string, r: string, b: any): Promise<any> {
       c = { id: Math.max(0, ...E.contactos.map((x) => x.id)) + 1, telefono: tel, canal: b.canal ?? 'whatsapp', nombre: b.nombre ?? null, bot_activo: 1, optin: 1, anuncio: cod, creado: sql(new Date()), ultimo_msg: sql(new Date()), etiquetas: [], campos: cod ? { anuncio_facebook: cod } : {}, etapa: 'nuevo', total: 0, paso: 0 }
       E.contactos.push(c)
     }
-    msg(c, 'in', String(b.texto))
-    if (c.bot_activo) { await new Promise((ok) => setTimeout(ok, 700)); (E.config.modo === 'menu' ? chatbot : agente)(c, String(b.texto)) }
+    const nuevo = !E.mensajes.some((m) => m.contacto_id === c!.id)
+    msg(c, 'in', String(b.texto)); enVivo = true; traza = []
+    const txt = String(b.texto).toLowerCase()
+    const porPalabra = E.flujos.filter((f) => vivo(f) && f.disparador.tipo === 'palabra' && f.disparador.valor && (f.disparador.valor ?? '').split(',').some((k) => k.trim() && txt.includes(k.trim().toLowerCase())))
+    if (nuevo) E.flujos.filter((f) => vivo(f) && f.disparador.tipo === 'primer_mensaje').forEach((f) => ejecutar(c!, f))
+    if (porPalabra.length) porPalabra.forEach((f) => ejecutar(c!, f))
+    else if (c.bot_activo) { await new Promise((ok) => setTimeout(ok, 700)); (E.config.modo === 'menu' ? chatbot : agente)(c, String(b.texto)) }
     sal = { id: c.id }
   } else if (r === 'responder') { const c = de(Number(b.id)); c.bot_activo = 0; msg(c, 'out', String(b.texto), 'humano') }
   else if (r === 'bot') de(Number(b.id)).bot_activo = b.activo ? 1 : 0
@@ -218,8 +353,30 @@ export async function post(_marca: string, r: string, b: any): Promise<any> {
   else if (r === 'campo-def') { if (!E.campos_def.some((x) => x.clave === b.clave)) E.campos_def.push({ clave: String(b.clave).slice(0, 40), tipo: 'texto', alcance: 'cliente' }) }
   else if (r === 'etapa') {
     const c = de(Number(b.id)), a = b.etapa as EtapaId; c.etapa = a
-    if (a === 'confirmada') { etiquetar(c, 'Reserva confirmada'); c.campos.estado_pago = 'Pagado'; if (!c.total) c.total = 760000; accion(c, 'pago recibido · etiqueta «Reserva confirmada» · aviso al administrador · copiar a la hoja de cálculo'); msg(c, 'out', 'Recibimos tu pago. ¡Tu reserva está confirmada!') }
+    enVivo = true; traza = []
+    const ev = E.flujos.filter((f) => vivo(f) && f.disparador.tipo === 'evento' && f.disparador.valor === 'Pago exitoso')
+    if (a === 'confirmada' && ev.length) { etiquetar(c, 'Reserva confirmada'); if (!c.total) c.total = 760000; ev.forEach((f) => ejecutar(c, f)); c.etapa = 'confirmada' }
+    else if (a === 'confirmada') { etiquetar(c, 'Reserva confirmada'); c.campos.estado_pago = 'Pagado'; if (!c.total) c.total = 760000; accion(c, 'pago recibido · etiqueta «Reserva confirmada» · aviso al administrador · copiar a la hoja de cálculo'); msg(c, 'out', 'Recibimos tu pago. ¡Tu reserva está confirmada!') }
     else c.etiquetas = c.etiquetas.filter((e) => e !== 'Reserva confirmada')
+  } else if (r === 'flujo-guardar') {
+    const f = b.flujo as Flujo, i = E.flujos.findIndex((x) => x.id === f.id); f.modificado = sql(new Date()).slice(0, 10)
+    if (i >= 0) E.flujos[i] = f; else E.flujos.unshift(f)
+    if (!E.carpetas.includes(f.carpeta)) E.carpetas.push(f.carpeta)
+  } else if (r === 'flujo-crear') {
+    const f: Flujo = { id: 'f_' + nid(), nombre: String(b.nombre || 'Flujo sin nombre').slice(0, 80), carpeta: b.carpeta || 'Raíz', momento: 'equipo', disparador: { tipo: 'manual' }, activo: true, publicado: false, pasos: [], modificado: sql(new Date()).slice(0, 10) }
+    E.flujos.unshift(f); if (!E.carpetas.includes(f.carpeta)) E.carpetas.push(f.carpeta); sal = f
+  } else if (r === 'flujo-duplicar') {
+    const o = E.flujos.find((x) => x.id === b.id)!, f: Flujo = JSON.parse(JSON.stringify(o)); f.id = 'f_' + nid(); f.nombre = o.nombre + ' (copia)'; f.publicado = false
+    E.flujos.splice(E.flujos.indexOf(o) + 1, 0, f); sal = f
+  } else if (r === 'flujo-estado') { const f = E.flujos.find((x) => x.id === b.id)!; Object.assign(f, b.cambio) }
+  else if (r === 'flujo-borrar') { const f = E.flujos.find((x) => x.id === b.id)!; if (f.borrado) E.flujos = E.flujos.filter((x) => x !== f); else f.borrado = true }
+  else if (r === 'carpeta-crear') { const n = String(b.nombre).trim().slice(0, 40); if (n && !E.carpetas.includes(n)) E.carpetas.push(n) }
+  else if (r === 'flujo-probar') {
+    const tel = String(b.telefono).replace(/\D/g, '') || '573000000097'
+    let c = E.contactos.find((x) => x.telefono === tel)
+    if (!c) { c = { id: Math.max(0, ...E.contactos.map((x) => x.id)) + 1, telefono: tel, canal: 'whatsapp', nombre: 'Cliente de prueba ' + tel.slice(-2), bot_activo: 1, optin: 1, anuncio: null, creado: sql(new Date()), ultimo_msg: sql(new Date()), etiquetas: [], campos: {}, etapa: 'nuevo', total: 0, paso: 0 }; E.contactos.push(c) }
+    enVivo = true; traza = []; ejecutar(c, b.flujo as Flujo)
+    sal = { id: c.id, nombre: c.nombre, traza, etiquetas: c.etiquetas.filter((e) => e !== 'saludado'), etapa: ETAPAS.find((e) => e.id === c!.etapa)?.n, bot: c.bot_activo }
   } else if (r === 'campana') {
     const dest = E.contactos.filter((c) => c.etiquetas.includes(b.etiqueta))
     E.campanas.unshift({ id: E.campanas.length + 1, nombre: b.nombre, plantilla: b.plantilla, estado: 'borrador', destinos: dest.filter((c) => c.optin).length, creada: sql(new Date()) })

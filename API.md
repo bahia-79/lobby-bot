@@ -34,6 +34,26 @@ Las fechas van como `AAAA-MM-DD HH:MM:SS` en UTC.
 | `anuncio` | `{ codigo, nombre }` | Registra un código de anuncio |
 | `config` | cualquier clave de `config` | Guarda los datos del hotel y el modo |
 
+## Flujos
+
+| Ruta | Qué hace |
+|---|---|
+| GET `flujos` | `{ flujos: Flujo[], carpetas: [] }` |
+| GET `flujo?id=` | Un flujo |
+| POST `flujo-crear` `{ nombre, carpeta }` | Crea un borrador |
+| POST `flujo-guardar` `{ flujo }` | Guarda (con `publicado: true` queda funcionando) |
+| POST `flujo-duplicar` / `flujo-borrar` `{ id }` | Copia · manda a la papelera (segunda vez = borra) |
+| POST `flujo-estado` `{ id, cambio }` | Activar, pausar o restaurar |
+| POST `flujo-probar` `{ flujo, telefono }` | Lo ejecuta sobre un cliente de prueba y devuelve la traza |
+
+Un `Flujo` es `{ id, nombre, carpeta, momento, disparador, activo, publicado, pasos[] }`.
+
+**Disparadores:** `manual` · `primer_mensaje` · `palabra` (lista separada por comas) · `ia` (el agente lo lanza) · `etiqueta` · `evento` (del PMS: pago exitoso, 1 día antes del check-in…) · `tiempo`.
+
+**Tipos de paso:** `mensaje` (texto, plantilla, hasta 3 botones) · `flujo` (inicia otro) · `accion` (etiquetar, quitar etiqueta, guardar campo, mover en el CRM, notificar al administrador, pausar o activar el bot, copiar a hoja) · `condicion` (etiquetas / campo / etapa, con ramas `si` y `no`) · `esperar` · `seguimiento` · `correo` · `dividir` (A/B) · `pagina` · `nota`.
+
+El motor que los ejecuta es la función `ejecutar` de `src/motor.ts`. En la maqueta, `esperar`, `tiempo` y los eventos del PMS (salvo «Pago exitoso») no corren solos: se prueban con el botón **Probar**.
+
 ## Etapas del CRM
 
 `nuevo` → `cotizado` → `pago_pendiente` → `confirmada`, y `perdido`.

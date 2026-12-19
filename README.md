@@ -18,7 +18,7 @@ La hice desde mi hotel (Bahía 79, Cartagena) para conversar con el equipo de Lo
 | Inbox | Bandejas Humano / Bot. Si una persona escribe, el bot se calla en ese chat. |
 | Centro de IA | Cómo contesta el agente: reglas, secuencia y acciones que puede disparar. |
 | Disparadores IA | Ejemplos «cuando el cliente… → el bot hace…». |
-| Flujos | Recuperación, pago exitoso/fallido, recordatorios, check-in en línea, reseña. |
+| Flujos | Los 26 flujos del hotel y un editor que funciona: crear, añadir pasos, condiciones, publicar y probar. El bot ejecuta lo que se publica. |
 | Campos, etiquetas, masivos, herramientas | La memoria de cada cliente y el código de anuncio. |
 
 El detalle, escrito por mí, está en [LO_QUE_ME_SIRVE.md](LO_QUE_ME_SIRVE.md).
@@ -40,7 +40,7 @@ npm run build    # deja la versión publicable en docs/
   Las pantallas solo llaman `get(marca, ruta)` y `post(marca, ruta, cuerpo)`.
 - **Para conectarlo a un servidor real se cambia solo `src/motor.ts`.** Las rutas y la forma de
   los datos están en [API.md](API.md).
-- `src/Pantallas.tsx` y `src/App.tsx`: las pantallas. `src/contenido.ts`: textos del agente, disparadores y flujos.
+- `src/Flujos.tsx`: lista y editor de flujos. `src/Pantallas.tsx` y `src/App.tsx`: las demás pantallas. `src/contenido.ts`: textos del agente, disparadores y flujos.
 
 ## Licencia
 
