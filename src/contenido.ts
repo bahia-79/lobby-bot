@@ -10,7 +10,7 @@ export const GUIA = [
   { ir: 'centro', ic: 'fa-microchip', c: '#E0803A', t: 'Cómo contesta el agente', d: 'Una pregunta por mensaje, no da precio sin fechas, recomienda una opción y cierra con «¿La reservo ahora?». Nunca inventa precios ni cuentas.' },
   { ir: 'inbox', ic: 'fa-inbox', c: '#4A7FD4', t: 'Inbox: entra un humano y el bot calla', d: 'Bandejas separadas Humano / Bot. Si recepción escribe, el bot se pausa en ese chat y se puede volver a activar con un clic.' },
   { ir: 'disparadores', ic: 'fa-bolt', c: '#8E5CC9', t: 'Disparadores: la IA hace cosas, no solo habla', d: 'Guarda datos, pone etiquetas, lanza flujos y avisa al equipo. Cada situación tiene su ejemplo: «cuando el cliente… → tú haces…».' },
-  { ir: 'flujos', ic: 'fa-diagram-project', c: '#D4566A', t: 'Los flujos que cierran las ventas', d: 'Los 25 flujos que deben venir integrados, ordenados por momento: llegada, cotización, recuperación, pago, antes de llegar y salida.' },
+  { ir: 'flujos', ic: 'fa-diagram-project', c: '#D4566A', t: 'Los flujos que cierran las ventas', d: 'Los 26 flujos que deben venir integrados, ordenados por momento: llegada, cotización, recuperación, pago, antes de llegar y salida.' },
   { ir: 'campos', ic: 'fa-clipboard', c: '#3BA55D', t: 'Campos: la memoria de cada cliente', d: 'Fechas, personas, anuncio de origen, estado de pago. Y campos del negocio (hora de check-in, condición de pago) que el agente usa como variables.' },
   { ir: 'herramientas', ic: 'fa-screwdriver-wrench', c: '#C79A2B', t: 'Código de anuncio en el primer mensaje', d: 'Cada anuncio trae un código (LB01). El bot lo lee, lo guarda y así el reporte dice cuánta plata dejó cada anuncio.' },
   { ir: 'masivos', ic: 'fa-bullhorn', c: '#2E9BC7', t: 'Mensajes masivos por etiqueta', d: 'Reactivar a los que no reservaron con un descuento, solo a quienes dieron permiso y con plantilla aprobada por Meta.' },
@@ -67,7 +67,7 @@ export const DISPARADORES: [string, string, string][] = [
 ]
 
 // Los flujos que hoy cierran las ventas del hotel: mismas carpetas y mismos nombres que usamos.
-// Los textos de los mensajes son de muestra.
+// Los textos entre comillas largas son las plantillas reales; lo que va entre paréntesis describe el paso.
 export type Flujo = FlujoDef & { carpeta: string; momento: string }
 const f = (carpeta: string, momento: string, nombre: string, cuando: string, mensajes: string[], equipo?: string): Flujo =>
   ({ id: carpeta + nombre, carpeta, momento, nombre, cuando, mensajes, equipo, estado: 'activo' })
@@ -78,29 +78,30 @@ export const MOMENTOS: [string, string, string][] = [
 ]
 
 export const FLUJOS: Flujo[] = [
-  f('Multimedia', 'llega', 'Bienvenida', 'Primer mensaje del cliente', ['¡Hola! Soy {{ASESOR}}, de {{HOTEL}}.', '¿Para qué fechas te gustaría hospedarte?']),
-  f('Multimedia', 'conversa', 'Fotos de habitaciones', 'La IA lo lanza cuando piden fotos', ['Te comparto las fotos de la habitación.']),
-  f('Multimedia', 'conversa', 'Fotos métodos de pago', 'Preguntan cómo pagar', ['Estos son nuestros medios de pago. El pago se hace por el link seguro.']),
-  f('Sueltos', 'conversa', 'Confirmación de reserva', 'El cliente confirma sus datos', ['Aquí tienes tu link de pago seguro: {{link_pago}}', 'Tu reserva queda confirmada al recibir el pago.'], 'pipeline'),
-  f('Recordatorios', 'silencio', 'Recuperación a las 2 h sin responder', '2 horas sin respuesta', ['¿Sigues ahí? Te guardo la opción un rato más.']),
-  f('Inactividad', 'silencio', 'Mensaje 1', 'Sigue sin responder', ['Hola de nuevo. ¿Quieres que te reserve para esas fechas?']),
-  f('Inactividad', 'silencio', 'Mensaje 2', 'Último intento', ['Te escribo por última vez para no molestarte. Aquí estoy si te animas.']),
-  f('Sueltos', 'silencio', 'Seguimiento', 'Días después de cotizar', ['¿Pudiste revisar la opción que te envié?']),
-  f('Sueltos', 'silencio', 'Reactivación 5 %', 'No interesado, días después', ['Tengo un 5 % de descuento para ti si reservas esta semana.']),
-  f('Mensajes', 'paga', 'Pago exitoso', 'El PMS avisa que pagó', ['Recibimos tu pago. ¡Tu reserva está confirmada!'], 'pipeline'),
-  f('Mensajes', 'paga', 'Pago fallido', 'El PMS avisa que falló', ['El pago no pasó. Puedes intentarlo de nuevo aquí: {{link_pago}}']),
-  f('Plantillas', 'paga', 'Aviso al administrador', 'Reserva confirmada', ['Nueva reserva confirmada: {{nombre}} · {{checkin_date}} · {{total}}']),
-  f('Automatizaciones', 'paga', 'Copiar cliente a Google Sheets', 'Reserva confirmada', ['(Sin mensaje: copia la reserva a la hoja de cálculo para los reportes)']),
-  f('Recordatorios', 'paga', 'Agradecimiento', 'Después de pagar', ['Gracias por elegirnos. Cualquier cosa que necesites, escríbeme por aquí.']),
-  f('Plantillas', 'antes', 'Check-in online', 'Antes de la llegada', ['Adelanta tu registro aquí y llega directo a tu habitación: {{link_checkin}}']),
-  f('Plantillas', 'antes', 'Recordatorio 1 día antes del check-in', 'Un día antes', ['¡Mañana te esperamos! La entrada es desde las {{HORA_CHECK_IN}}.']),
-  f('Plantillas', 'antes', 'Recordatorio 1 hora antes del check-in', 'Una hora antes', ['Ya casi es hora. Te esperamos en recepción.']),
-  f('Recordatorios', 'antes', '1 día antes', 'Un día antes (dentro de 24 h)', ['¡Mañana te esperamos!']),
-  f('Recordatorios', 'antes', '1 hora antes', 'Una hora antes (dentro de 24 h)', ['Te esperamos en una hora.']),
-  f('Plantillas', 'salida', '1 hora antes del check-out', 'Día de salida', ['Tu salida es a las {{HORA_CHECK_OUT}}. ¿Necesitas algo?']),
-  f('Recordatorios', 'salida', 'Check-out', 'Hora de salida', ['Gracias por tu visita. ¡Buen viaje!']),
-  f('Plantillas', 'salida', 'Pedir reseña', 'Después del check-out', ['Gracias por quedarte con nosotros. ¿Nos regalas una reseña?']),
-  f('Principal', 'equipo', 'Atención Supervisor', 'Piden una persona', ['Ya le aviso a una persona del equipo para que continúe contigo.']),
-  f('Automatizaciones', 'equipo', 'Solicitud de asesor (huésped)', 'Un huésped alojado pide ayuda', ['Ya le aviso a recepción.']),
-  f('Sueltos', 'equipo', 'Reactivar bot', 'El humano termina de atender', ['(Sin mensaje: vuelve a encender el bot en ese chat)']),
+  f('Multimedia', 'llega', 'Bienvenida - LobbyPMS', 'Primer mensaje del cliente', ['(Paso 1) Enviar flujo: «Procesamiento de Respuesta - LobbyPMS»', '(Paso 2) Transferir conversación a bot: desde aquí contesta el agente de IA']),
+  f('Multimedia', 'conversa', 'Pagos - LobbyPMS', 'La IA lo lanza cuando preguntan cómo pagar', ['(Espera 3 segundos y continúa)', '(Envía las imágenes de los medios de pago)']),
+  f('Raíz', 'conversa', 'Fotos métodos de pago', 'Preguntan cómo pagar', ['(Envía las fotos de los métodos de pago)']),
+  f('Raíz', 'conversa', 'Confirmación de reserva', 'El cliente confirma sus datos', ['(Envía el resumen y el link de pago del PMS)', '(Avisa a la persona encargada de reservas)'], 'pipeline'),
+  f('Recordatorios', 'silencio', 'Recuperación - 2h sin responder', '2 horas sin respuesta', ['(Plantilla de WhatsApp para retomar la conversación)']),
+  f('Inactividad', 'silencio', 'Mensaje de inactividad 1 - LobbyPMS', 'Sigue sin responder', ['(Condición) Solo si NO tiene las etiquetas: Cliente no interesado · Compra realizada · Contacto reprogramado · Inactividad 1 · Reserva generada', '(Condición) Y si no tiene la etiqueta «Error al responder»', '(Envía el mensaje de recuperación y pone la etiqueta «Inactividad 1»)']),
+  f('Inactividad', 'silencio', 'Mensaje de inactividad 2 - LobbyPMS', 'Último intento', ['(Mismas condiciones del mensaje 1)', '(Envía el segundo mensaje de recuperación)']),
+  f('Raíz', 'silencio', 'Seguimiento', 'Días después de cotizar', ['(Mensaje de seguimiento a quien cotizó y no reservó)']),
+  f('Raíz', 'silencio', 'Reactivación 5%', 'Días después, a quien no reservó', ['Plantilla: reactivacion_descuento5', 'Hola {{1}}, te escribimos de {{HOTEL}}. Hace unos días nos escribiste para cotizar y queremos retomar tu solicitud. Todavía tenemos disponibilidad para temporada y te regalamos un 5% de descuento con el código *{{CODIGO_DESCUENTO}}*, úsalo al reservar. Si nos confirmas fechas y cuántas personas son, te cotizamos de una.', '[Botón] Reservar aquí']),
+  f('Mensajes', 'paga', 'Mensaje - Pago exitoso - LobbyPMS', 'El PMS avisa que pagó', ['(Confirma la reserva al cliente y pone la etiqueta «Reserva generada»)'], 'pipeline'),
+  f('Mensajes', 'paga', 'Mensaje - Pago fallido - LobbyPMS', 'El PMS avisa que falló', ['(Avisa al cliente y reenvía el link de pago)']),
+  f('Plantillas de Mensajes', 'paga', 'Plantilla - Notificacion administrador - LobbyPMS', 'Reserva, cambio o pedido de asesor', ['Plantilla: notificacion_admin', '¡Hola {{1}}! 😊 Queremos informarte que se ha generado una actualización importante en tu sistema. 📌 Detalle: {{2}}. {{3}}. Por favor revisa esta notificación y confirma que recibiste la información correctamente.', 'Toca el botón para mantener la conexión con tu BOT', '[Botón] REVISADO']),
+  f('Automatizaciones', 'paga', 'Google sheets - LobbyPMS', 'Reserva confirmada', ['(Sin mensaje: copia la reserva a Google Sheets. De esa hoja salen los reportes de ventas por anuncio)']),
+  f('Recordatorios', 'antes', 'Agradecimiento', 'Al llegar el huésped', ['Plantilla: agradecimiento', '¡Bienvenid@ a {{1}}! 😊🏨✨ Gracias por elegirnos. Esperamos que disfrutes tu estadía y vivas una experiencia increíble 🌙🛏️🌴 Si necesitas algo, no dudes en escribirnos por aquí 💬🙌']),
+  f('Plantillas de Mensajes', 'antes', 'CheckIn Online - LobbyPMS', 'Antes de la llegada', ['(Plantilla con el link de check-in en línea del PMS)']),
+  f('Plantillas de Mensajes', 'antes', 'Recordatorio 1 día antes CheckIn- LobbyPMS', 'Un día antes', ['Plantilla: 1_dia', 'Hola {{1}} 😊🏨✨ Te recordamos que tu reserva es {{2}} 📅. Tu check-in es a las {{3}} ⏰. ¡Te esperamos para darte la bienvenida y que disfrutes una estadía increíble en Cartagena! 🌙🛏️🌴']),
+  f('Plantillas de Mensajes', 'antes', 'Recordatorio 1 hora antes CheckIn- LobbyPMS', 'Una hora antes', ['Plantilla: 1_hora', 'Hola {{1}}😊⏰🏨 ¡En solo 1 hora te esperamos para tu check-in en {{2}}! Cartagena ya está lista para recibirte con su magia, su brisa y todo lo bueno que viene ✨🌴 Recuerda: {{3}} a las {{4}} 🙌 ¡Prepárate para disfrutar!']),
+  f('Recordatorios', 'antes', '1 dia antes', 'Un día antes (envía la plantilla 1_dia)', ['Plantilla: 1_dia']),
+  f('Recordatorios', 'antes', '1 hora antes', 'Una hora antes (envía la plantilla 1_hora)', ['Plantilla: 1_hora']),
+  f('Plantillas de Mensajes', 'salida', 'Recordatorio 1 hora antes CheckOut - LobbyPMS', 'Día de salida', ['Plantilla: recordatorio_chk_out', '¡Gracias por hospedarte con nosotros en {{1}}! 😊🏨✨ Te recordamos que el check-out es a las {{2}} ⏰. ¡Que tengas un excelente viaje y esperamos verte pronto de nuevo! 🙌💛']),
+  f('Recordatorios', 'salida', 'Recordatorio check out', 'Hora de salida (envía la plantilla recordatorio_chk_out)', ['Plantilla: recordatorio_chk_out']),
+  f('Plantillas de Mensajes', 'salida', 'Solicitud de feedback - LobbyPMS', 'Después del check-out', ['(Plantilla para pedir la reseña)']),
+  f('Lobby XAI', 'equipo', 'Atención Supervisor - LobbyPMS', 'Piden una persona', ['(Pausa el bot en ese chat y notifica al administrador)']),
+  f('Automatizaciones', 'equipo', 'Solicitud asesor hospedado - LobbyPMSX', 'Un huésped alojado pide ayuda', ['(Avisa a recepción)']),
+  f('Raíz', 'equipo', 'Reactivar bot', 'El humano termina de atender', ['(Sin mensaje: vuelve a encender el bot en ese chat)']),
+  f('Raíz', 'equipo', 'Reporte de anuncios', 'Días 15 y 30', ['(Envía al dueño el reporte de ventas por anuncio)']),
 ]

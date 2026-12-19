@@ -54,7 +54,9 @@ Son los mismos que usamos hoy, con sus carpetas. En la maqueta están en «Flujo
 | Salida y después | 1 hora antes del check-out · Check-out · Pedir reseña |
 | Equipo y respaldo | Atención Supervisor · Solicitud de asesor (huésped) · Reactivar bot |
 
-Los textos de la maqueta son de muestra; la estructura y los nombres son los reales.
+Los nombres, las carpetas y las plantillas de WhatsApp de la maqueta son los reales (sin datos del hotel). Lo que va entre paréntesis describe el paso.
+
+Etiquetas que usan los flujos para decidir: `Cliente no interesado` · `Reserva generada` · `Compra realizada` · `Contacto reprogramado` · `Inactividad 1` · `Error al responder`.
 
 ### 7. Mensajes masivos por etiqueta
 - Solo a quienes dieron permiso y con plantilla aprobada por Meta.
