@@ -1,0 +1,22 @@
+{
+  "name": "lobby-bot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Maqueta funcional de un bot de reservas por WhatsApp para hoteles: CRM, reportes, inbox, flujos y agente de IA. Datos de ejemplo.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": {
+    "@fontsource/exo-2": "^5.3.0",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0"
+  }
+}

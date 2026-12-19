@@ -1,0 +1,56 @@
+# Lo que más me sirve de mi bot actual
+
+Escrito desde el lado del dueño del hotel. Vendo reservas por WhatsApp con anuncios de Meta.
+
+## Lo que quisiera (lo que me pidieron tener en cuenta)
+
+1. **Fácil.** Pongo la información del hotel en una pantalla, conecto la IA y ya. Sin armar flujos a mano.
+2. **Con IA o sin IA.** Un interruptor. Sin IA responde como chatbot de menú con números.
+3. **Conectado al hotel.** Disponibilidad, precios y link de pago salen del PMS, no los escribo dos veces.
+
+## Lo que hoy me funciona y no quisiera perder
+
+### 1. CRM: sé cuándo una reserva está confirmada y cuándo no
+- Etapas: Nuevo interesado → Cotizado → Link de pago enviado → Reserva confirmada → Sin concretar.
+- El bot mueve al cliente solo. Yo solo miro a quién le falta pagar.
+- Cuando entra el pago: etiqueta, aviso al administrador y copia a una hoja de cálculo.
+
+### 2. Reportes empaquetados
+- Reservas confirmadas y plata vendida. Reservas esperando pago y plata por cobrar.
+- Cierre: de cada 100 que escriben, cuántos pagan.
+- **Ventas por anuncio:** cada anuncio trae un código en el primer mensaje (ej. `LB01`). El bot lo
+  guarda y el reporte dice gasto, contactos, reservas, ventas y retorno de cada anuncio.
+- Cerca de la mitad de mis reservas llegan sin anuncio (perfil, recomendados): eso también debe verse.
+
+### 3. Cómo contesta
+- Una sola pregunta por mensaje. Mensajes cortos, en formato WhatsApp.
+- No da precios sin fechas. No inventa precios, servicios ni cuentas bancarias.
+- Recomienda una opción y máximo 2 o 3 alternativas.
+- Cierra con opción por defecto: «¿La reservo ahora o prefieres otra fecha?».
+- El resumen termina en «¿Confirmas que tus datos son correctos?».
+- El pago es solo por el link del PMS.
+- Responde en el idioma del cliente.
+
+### 4. Cosas que hace (no solo habla)
+- Guarda datos en campos: fechas, personas, correo, anuncio de origen.
+- Pone etiquetas: «Link de pago enviado», «Reserva confirmada», «Cliente no interesado», «Solicita asesor».
+- Lanza flujos: fotos, link de pago, pago exitoso, pago fallido.
+- Avisa al equipo: al dueño cada reserva; a recepción los cambios y los pedidos de persona.
+
+### 5. Inbox con humano
+- Bandejas separadas Humano / Bot. Si alguien del equipo escribe, el bot se pausa en ese chat.
+- Se reactiva con un clic.
+
+### 6. Flujos del hotel ya listos
+- Recuperación a las 2 horas y al día siguiente si el cliente deja de responder.
+- Reactivación con 5 % de descuento a los que no reservaron.
+- Recordatorio 1 día antes con check-in en línea. Aviso 1 hora antes del check-out.
+- Pedir la reseña al salir.
+
+### 7. Mensajes masivos por etiqueta
+- Solo a quienes dieron permiso y con plantilla aprobada por Meta.
+
+## Lo que me cuesta hoy (para que salga mejor)
+- Armar y mantener los flujos es difícil para alguien que no es técnico.
+- Los reportes los termino cruzando a mano con una hoja de cálculo.
+- Un error al exportar o importar contactos puede dañar la base: hace falta respaldo y deshacer.
