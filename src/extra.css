@@ -112,3 +112,15 @@ body{font-family:'Exo 2',system-ui,sans-serif;color:#1f2330}
   .lb-volver{display:block}
   .lb .lc-m>div{max-width:86%}
 }
+.fh-rec{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px}
+.fh-mom{background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 6px #0001;display:flex;flex-direction:column;gap:8px}
+.fh-mom h4{margin:0 0 6px;font-size:15px;display:flex;gap:10px;align-items:center}
+.fh-mom h4 span{width:34px;height:34px;border-radius:9px;background:#1F9E97;color:#fff;display:grid;place-items:center;font-size:15px;flex:none}
+.fh-mom button{text-align:left;border:1px solid #e6e8ec;border-radius:10px;background:#fafbfc;padding:10px 12px;cursor:pointer;display:grid;gap:2px}
+.fh-mom button:hover{border-color:#1F9E97;background:#eef9f8}
+.fh-mom button b{font-size:13.5px;color:#1f2330;font-weight:500}.fh-mom button small{color:#6b7280;font-size:12px}
+.fh-mom button em{font-style:normal;font-size:10.5px;color:#1F9E97;text-transform:uppercase;letter-spacing:.04em}
+.fh-caja{margin-top:16px}.fh-caja h4{margin:0 0 8px;font-size:16px}.fh-caja td,.fh-caja th{text-align:left}
+.fh .lc-seg{display:inline-flex}
+@media(max-width:1200px){.fh-rec{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.fh-rec{grid-template-columns:1fr}}

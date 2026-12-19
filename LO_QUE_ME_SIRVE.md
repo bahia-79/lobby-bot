@@ -41,11 +41,20 @@ Escrito desde el lado del dueño del hotel. Vendo reservas por WhatsApp con anun
 - Bandejas separadas Humano / Bot. Si alguien del equipo escribe, el bot se pausa en ese chat.
 - Se reactiva con un clic.
 
-### 6. Flujos del hotel ya listos
-- Recuperación a las 2 horas y al día siguiente si el cliente deja de responder.
-- Reactivación con 5 % de descuento a los que no reservaron.
-- Recordatorio 1 día antes con check-in en línea. Aviso 1 hora antes del check-out.
-- Pedir la reseña al salir.
+### 6. Los flujos que cierran las ventas (deben venir integrados)
+Son los mismos que usamos hoy, con sus carpetas. En la maqueta están en «Flujos de trabajo», ordenados por momento.
+
+| Momento | Flujos |
+|---|---|
+| Llega el cliente | Bienvenida |
+| Conversa y cotiza | Fotos de habitaciones · Fotos métodos de pago · Confirmación de reserva (link de pago) |
+| Si deja de responder | Recuperación a las 2 h · Inactividad mensaje 1 y 2 · Seguimiento · Reactivación 5 % |
+| Paga | Pago exitoso · Pago fallido · Aviso al administrador · Copiar cliente a Google Sheets · Agradecimiento |
+| Antes de llegar | Check-in online · Recordatorio 1 día antes · Recordatorio 1 hora antes |
+| Salida y después | 1 hora antes del check-out · Check-out · Pedir reseña |
+| Equipo y respaldo | Atención Supervisor · Solicitud de asesor (huésped) · Reactivar bot |
+
+Los textos de la maqueta son de muestra; la estructura y los nombres son los reales.
 
 ### 7. Mensajes masivos por etiqueta
 - Solo a quienes dieron permiso y con plantilla aprobada por Meta.

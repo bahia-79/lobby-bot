@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ETAPAS, get, pesos, post, reiniciar } from './motor'
-import { Ajustes, Campos, Contactos, Editor, Flujos, Herramientas, Inbox, Logo, Masivos, type FlujoDef } from './Pantallas'
-import { AGENTE, DISPARADORES, FLUJOS, GUIA } from './contenido'
+import { Ajustes, Campos, Contactos, Editor, Herramientas, Inbox, Logo, Masivos, type FlujoDef } from './Pantallas'
+import { AGENTE, DISPARADORES, FLUJOS, GUIA, MOMENTOS } from './contenido'
 
 const REPO = 'https://github.com/bahia-79/lobby-bot'
 const ZIP = REPO + '/archive/refs/heads/main.zip'
@@ -52,7 +52,7 @@ export default function App() {
           {ver === 'reportes' && <Reportes />}
           {ver === 'inbox' && <Inbox marca={M} />}
           {ver === 'crm' && <Crm />}
-          {ver === 'flujos' && <Flujos marca={M} nombre="Hotel Demo" flujos={FLUJOS} abrir={setEditando} />}
+          {ver === 'flujos' && <FlujosHotel abrir={setEditando} />}
           {ver === 'contactos' && <Contactos marca={M} />}
           {ver === 'disparadores' && <Disparadores />}
           {ver === 'centro' && <Centro />}
@@ -94,6 +94,42 @@ function Guia({ ir }: { ir: (p: Pantalla) => void }) {
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+// ── Flujos: el recorrido completo y las carpetas tal como las usamos ──────────
+function FlujosHotel({ abrir }: { abrir: (f: FlujoDef) => void }) {
+  const [vista, setVista] = useState<'recorrido' | 'carpetas'>('recorrido')
+  const [on, setOn] = useState<Record<string, boolean>>({})
+  const carpetas = [...new Set(FLUJOS.map((f) => f.carpeta))]
+  return (
+    <div className="fh">
+      <div className="lf-tit"><h2>Flujos de trabajo</h2><div className="lc-seg"><button className={vista === 'recorrido' ? 'on' : ''} onClick={() => setVista('recorrido')}>Recorrido</button><button className={vista === 'carpetas' ? 'on' : ''} onClick={() => setVista('carpetas')}>Carpetas</button></div></div>
+      <p className="lc-mute">Estos {FLUJOS.length} flujos son los que hoy acompañan cada venta, de principio a fin. Deberían venir integrados y listos, sin que el hotel los arme. Toca uno para abrirlo.</p>
+      {vista === 'recorrido' ? (
+        <div className="fh-rec">
+          {MOMENTOS.map(([id, n, ic], i) => (
+            <div className="fh-mom" key={id}>
+              <h4><span><i className={`fa-solid ${ic}`} /></span>{i + 1}. {n}</h4>
+              {FLUJOS.filter((f) => f.momento === id).map((f) => (
+                <button key={f.id} onClick={() => abrir(f)}><b>{f.nombre}</b><small>{f.cuando}</small><em>{f.carpeta}</em></button>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : carpetas.map((c) => (
+        <div className="lf-caja fh-caja" key={c}>
+          <h4><i className="fa-regular fa-folder" /> {c}</h4>
+          <div className="lb-scroll"><table className="lf-tabla">
+            <thead><tr><th>Nombre</th><th>Se activa cuando</th><th>Estado</th></tr></thead>
+            <tbody>{FLUJOS.filter((f) => f.carpeta === c).map((f) => (
+              <tr key={f.id}><td className="nom" onClick={() => abrir(f)}><i className="pto" />{f.nombre}</td><td>{f.cuando}</td>
+                <td><button className={`lf-tog ${on[f.id] ?? true ? 'on' : ''}`} onClick={() => setOn({ ...on, [f.id]: !(on[f.id] ?? true) })} aria-label="Activar"><i /></button></td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      ))}
     </div>
   )
 }
